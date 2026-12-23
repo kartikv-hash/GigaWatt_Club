@@ -1,8 +1,10 @@
 """Gigawatt County on Streamlit.
 
-The game (3D, layout, simulation, PDF and Excel export) runs in the visitor's browser from ./game.
+The game (3D, layout, simulation, PDF and Excel export) runs in the visitor's browser from gigawatt_game.html.
 Python serves it and, if an Anthropic API key is set, looks up county siting rules.
 """
+import shutil
+import tempfile
 from pathlib import Path
 
 import streamlit as st
@@ -69,8 +71,23 @@ def answer(request, api_key):
         return {**reply, "error": "failed"}
 
 
+GAME_FILE = Path(__file__).resolve().parent / "gigawatt_game.html"
+if not GAME_FILE.is_file():
+    st.error("gigawatt_game.html is missing. Upload it to the GitHub repository, "
+             "in the same place as streamlit_app.py.")
+    st.stop()
+
+
+@st.cache_resource
+def game_folder(modified):
+    """Streamlit serves a component from a folder, so copy the game into one."""
+    folder = Path(tempfile.mkdtemp(prefix="gigawatt_"))
+    shutil.copyfile(GAME_FILE, folder / "index.html")
+    return str(folder)
+
+
 game = components.declare_component(
-    "gigawatt_county", path=str(Path(__file__).resolve().parent / "game"))
+    "gigawatt_county", path=game_folder(GAME_FILE.stat().st_mtime_ns))
 
 api_key = secret("ANTHROPIC_API_KEY")
 request = game(lookup_enabled=bool(api_key), answer=st.session_state.get("answer"),
